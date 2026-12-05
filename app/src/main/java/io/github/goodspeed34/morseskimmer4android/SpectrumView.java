@@ -16,6 +16,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 
+import java.util.Arrays;
+
 @SuppressLint("ViewConstructor") // Constructed in code with a required tuning callback.
 final class SpectrumView extends View {
     enum DisplayMode {
@@ -45,11 +47,14 @@ final class SpectrumView extends View {
 
     private static final int BINS = 384;
     private static final int ROWS = 240;
+    private static final float WATERFALL_RANGE_DB = 48;
     private static final int MARKER = 0xff74e3c8;
     private static final int[] PALETTE = palette();
     private final Bitmap waterfall = Bitmap.createBitmap(BINS, ROWS, Bitmap.Config.ARGB_8888);
     private final int[] row = new int[BINS];
+    private final float[] sortedBins = new float[BINS];
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint waterfallPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Path trace = new Path();
     private final Rect source = new Rect();
     private final RectF destination = new RectF();
@@ -58,6 +63,7 @@ final class SpectrumView extends View {
     private int newestRow;
     private DisplayMode displayMode = DisplayMode.BOTH;
     private float[] spectrum;
+    private float waterfallFloor = Float.NaN;
     private float selection = Float.NaN;
     private float touchedFrequency;
 
@@ -75,6 +81,7 @@ final class SpectrumView extends View {
     void reset() {
         newestRow = 0;
         spectrum = null;
+        waterfallFloor = Float.NaN;
         waterfall.eraseColor(PALETTE[0]);
         invalidate();
     }
@@ -82,8 +89,21 @@ final class SpectrumView extends View {
     void addSpectrum(float[] spectrum) {
         this.spectrum = spectrum;
         newestRow = (newestRow + ROWS - 1) % ROWS;
+        System.arraycopy(spectrum, 0, sortedBins, 0, BINS);
+        Arrays.sort(sortedBins);
+        // A median ignores narrow carriers. Move the floor gradually so a
+        // passing signal or a brief noise burst doesn't change every color.
+        float floor = Math.max(-100, Math.min(-40, sortedBins[BINS / 2] + 3));
+        if (Float.isNaN(waterfallFloor)) {
+            waterfallFloor = floor;
+        } else {
+            waterfallFloor += 0.06f * (floor - waterfallFloor);
+        }
         for (int i = 0; i < BINS; ++i) {
-            row[i] = PALETTE[Math.round(level(spectrum[i]) * 255)];
+            float intensity = Math.max(0, Math.min(1,
+                    (spectrum[i] - waterfallFloor) / WATERFALL_RANGE_DB));
+            // Keep low-level noise dark without averaging across CW marks.
+            row[i] = PALETTE[Math.round(intensity * intensity * 255)];
         }
         waterfall.setPixels(row, 0, BINS, 0, newestRow, BINS, 1);
         invalidate();
@@ -177,11 +197,11 @@ final class SpectrumView extends View {
         float middle = top + (bottom - top) * (ROWS - newestRow) / ROWS;
         source.set(0, newestRow, BINS, ROWS);
         destination.set(0, top, width, middle);
-        canvas.drawBitmap(waterfall, source, destination, paint);
+        canvas.drawBitmap(waterfall, source, destination, waterfallPaint);
         if (newestRow != 0) {
             source.set(0, 0, BINS, newestRow);
             destination.set(0, middle, width, bottom);
-            canvas.drawBitmap(waterfall, source, destination, paint);
+            canvas.drawBitmap(waterfall, source, destination, waterfallPaint);
         }
     }
 
