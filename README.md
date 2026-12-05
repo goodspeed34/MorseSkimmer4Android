@@ -16,6 +16,9 @@ tapping the spectrum or waterfall.
 The app requests landscape on phones. Capture stops when the app leaves the
 foreground. Audio and decoded text are processed on the device.
 
+Open **Settings** for the app version, the full license text, or a ZIP of the
+source code and build instructions for the installed build.
+
 ## Build
 
 Install JDK 17 or later and Android SDK Platform 36, NDK 28.2.13676358, and

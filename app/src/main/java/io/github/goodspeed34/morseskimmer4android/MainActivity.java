@@ -25,6 +25,7 @@ import android.widget.TextView;
 
 public final class MainActivity extends Activity {
     private static final int MIC_REQUEST = 1;
+    private static final int SAVE_SOURCE_REQUEST = 2;
     private static final ChannelSnapshot[] NO_CHANNELS = new ChannelSnapshot[0];
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -135,6 +136,13 @@ public final class MainActivity extends Activity {
         buttonParams.setMarginStart(dp(8));
         bar.addView(listen, buttonParams);
 
+        Button settings = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        settings.setAllCaps(false);
+        settings.setText(R.string.settings);
+        settings.setTextColor(0xfff0f6fc);
+        settings.setOnClickListener(view -> new ProjectSettings(this, SAVE_SOURCE_REQUEST).show());
+        bar.addView(settings, new LinearLayout.LayoutParams(-2, -2));
+
         LinearLayout textPane = new LinearLayout(this);
         textPane.setOrientation(LinearLayout.VERTICAL);
         textPane.setBackgroundColor(0xffeef2f4);
@@ -151,9 +159,9 @@ public final class MainActivity extends Activity {
         textPane.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         transcript = label(19, 0xff1c2936);
-        transcript.setTypeface(Typeface.MONOSPACE);
         transcript.setHintTextColor(0xff526171);
         transcript.setTextIsSelectable(true);
+        transcript.setTypeface(Typeface.MONOSPACE);
         transcript.setGravity(Gravity.TOP | Gravity.START);
         transcript.setPadding(dp(16), dp(14), dp(16), dp(14));
         scroll.addView(transcript, new ScrollView.LayoutParams(-1, -2));
@@ -178,6 +186,15 @@ public final class MainActivity extends Activity {
 
     private boolean hasPermission() {
         return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == SAVE_SOURCE_REQUEST && result == RESULT_OK
+                && data != null && data.getData() != null) {
+            ProjectSettings.saveSource(getApplicationContext(), data.getData());
+        }
     }
 
     private void onListenClicked() {
@@ -282,7 +299,7 @@ public final class MainActivity extends Activity {
 
     private void updateButton() {
         int title = capture != null ? R.string.stop
-                : permissionBlocked ? R.string.settings : R.string.listen;
+                : permissionBlocked ? R.string.app_settings : R.string.listen;
         setLabel(listen, getString(title));
         listen.setEnabled(!stopping);
     }
