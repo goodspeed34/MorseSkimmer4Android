@@ -18,14 +18,16 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 public final class MainActivity extends Activity {
     private static final int MIC_REQUEST = 1;
-    private static final int SAVE_SOURCE_REQUEST = 2;
     private static final ChannelSnapshot[] NO_CHANNELS = new ChannelSnapshot[0];
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -45,6 +47,9 @@ public final class MainActivity extends Activity {
     private TextView feedback;
     private ScrollView scroll;
     private Button listen;
+    private LinearLayout screen;
+    private LinearLayout settingsPanel;
+    private OnBackInvokedCallback settingsBack;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -54,6 +59,9 @@ public final class MainActivity extends Activity {
                     saved.getBoolean("manual"), saved.getString("text", ""));
         }
         createScreen();
+        getFragmentManager().addOnBackStackChangedListener(this::updateSettingsVisibility);
+        updateSettingsVisibility();
+        setPlotMode(SettingsFragment.displayMode(this));
         setLabel(status, getString(R.string.ready));
         refreshTuning(true);
     }
@@ -90,10 +98,11 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
         }
-        LinearLayout screen = new LinearLayout(this);
+        FrameLayout content = new FrameLayout(this);
+        content.setBackgroundColor(0xff12202c);
+        screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackgroundColor(0xff12202c);
-        screen.setOnApplyWindowInsetsListener((view, insets) -> {
+        content.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 var safe = insets.getInsets(WindowInsets.Type.systemBars()
                         | WindowInsets.Type.displayCutout());
@@ -101,8 +110,10 @@ public final class MainActivity extends Activity {
             }
             return insets;
         });
-        setContentView(screen);
-        screen.requestApplyInsets();
+        content.addView(screen, new FrameLayout.LayoutParams(-1, -1));
+        content.addView(createSettingsPanel(), new FrameLayout.LayoutParams(-1, -1));
+        setContentView(content);
+        content.requestApplyInsets();
 
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -140,7 +151,7 @@ public final class MainActivity extends Activity {
         settings.setAllCaps(false);
         settings.setText(R.string.settings);
         settings.setTextColor(0xfff0f6fc);
-        settings.setOnClickListener(view -> new ProjectSettings(this, SAVE_SOURCE_REQUEST).show());
+        settings.setOnClickListener(view -> showSettings());
         bar.addView(settings, new LinearLayout.LayoutParams(-2, -2));
 
         LinearLayout textPane = new LinearLayout(this);
@@ -173,6 +184,60 @@ public final class MainActivity extends Activity {
         screen.addView(plot, new LinearLayout.LayoutParams(-1, 0, 0.36f));
     }
 
+    private View createSettingsPanel() {
+        settingsPanel = new LinearLayout(this);
+        settingsPanel.setOrientation(LinearLayout.VERTICAL);
+        settingsPanel.setVisibility(View.GONE);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), 0, dp(8), 0);
+        TextView title = label(20, 0xfff0f6fc);
+        title.setText(R.string.settings);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        Button back = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        back.setAllCaps(false);
+        back.setText(R.string.back);
+        back.setOnClickListener(view -> getFragmentManager().popBackStack());
+        header.addView(back, new LinearLayout.LayoutParams(-2, -2));
+        settingsPanel.addView(header, new LinearLayout.LayoutParams(-1, -2));
+
+        FrameLayout preferences = new FrameLayout(this);
+        preferences.setId(R.id.settings_content);
+        settingsPanel.addView(preferences, new LinearLayout.LayoutParams(-1, 0, 1));
+        return settingsPanel;
+    }
+
+    private void showSettings() {
+        getFragmentManager().executePendingTransactions();
+        if (getFragmentManager().findFragmentById(R.id.settings_content) == null) {
+            getFragmentManager().beginTransaction()
+                    .add(R.id.settings_content, new SettingsFragment())
+                    .addToBackStack(null)
+                    .commit();
+        }
+    }
+
+    private void updateSettingsVisibility() {
+        boolean open = getFragmentManager().findFragmentById(R.id.settings_content) != null;
+        screen.setVisibility(open ? View.GONE : View.VISIBLE);
+        settingsPanel.setVisibility(open ? View.VISIBLE : View.GONE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (open && settingsBack == null) {
+                settingsBack = () -> getFragmentManager().popBackStack();
+                getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                        OnBackInvokedDispatcher.PRIORITY_DEFAULT, settingsBack);
+            } else if (!open && settingsBack != null) {
+                getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(settingsBack);
+                settingsBack = null;
+            }
+        }
+    }
+
+    void setPlotMode(SpectrumView.DisplayMode mode) {
+        plot.setDisplayMode(mode);
+    }
+
     private TextView label(float sp, int color) {
         TextView view = new TextView(this);
         view.setTextSize(sp);
@@ -186,15 +251,6 @@ public final class MainActivity extends Activity {
 
     private boolean hasPermission() {
         return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-    }
-
-    @Override
-    protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == SAVE_SOURCE_REQUEST && result == RESULT_OK
-                && data != null && data.getData() != null) {
-            ProjectSettings.saveSource(getApplicationContext(), data.getData());
-        }
     }
 
     private void onListenClicked() {

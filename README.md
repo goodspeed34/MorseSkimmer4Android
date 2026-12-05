@@ -16,8 +16,9 @@ tapping the spectrum or waterfall.
 The app requests landscape on phones. Capture stops when the app leaves the
 foreground. Audio and decoded text are processed on the device.
 
-Open **Settings** for the app version, the full license text, or a ZIP of the
-source code and build instructions for the installed build.
+In **Settings**, use **Signal display** to choose **Spectrum**, **Waterfall**,
+or **Spectrum & Waterfall**. Settings also shows the app version, the full
+license text, and a ZIP of the source code and build instructions.
 
 ## Build
 

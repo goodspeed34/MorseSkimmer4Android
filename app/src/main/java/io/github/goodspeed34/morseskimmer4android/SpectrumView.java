@@ -18,6 +18,27 @@ import android.view.accessibility.AccessibilityNodeInfo;
 
 @SuppressLint("ViewConstructor") // Constructed in code with a required tuning callback.
 final class SpectrumView extends View {
+    enum DisplayMode {
+        SPECTRUM(R.string.plot_spectrum),
+        WATERFALL(R.string.plot_waterfall),
+        BOTH(R.string.plot_both);
+
+        final int label;
+
+        DisplayMode(int label) {
+            this.label = label;
+        }
+
+        static DisplayMode fromPreference(String name) {
+            for (DisplayMode mode : values()) {
+                if (mode.name().equals(name)) {
+                    return mode;
+                }
+            }
+            return BOTH;
+        }
+    }
+
     interface Tuner {
         void select(float frequency);
     }
@@ -35,6 +56,7 @@ final class SpectrumView extends View {
     private final Tuner tuner;
     private final float density;
     private int newestRow;
+    private DisplayMode displayMode = DisplayMode.BOTH;
     private float[] spectrum;
     private float selection = Float.NaN;
     private float touchedFrequency;
@@ -44,7 +66,7 @@ final class SpectrumView extends View {
         this.tuner = tuner;
         density = getResources().getDisplayMetrics().density;
         paint.setTextSize(12 * getResources().getDisplayMetrics().scaledDensity);
-        setContentDescription(context.getString(R.string.plot_description));
+        setContentDescription(context.getText(displayMode.label));
         setClickable(true);
         setFocusable(true);
         reset();
@@ -74,6 +96,12 @@ final class SpectrumView extends View {
         }
     }
 
+    void setDisplayMode(DisplayMode mode) {
+        displayMode = mode;
+        setContentDescription(getResources().getText(mode.label));
+        invalidate();
+    }
+
     private static float level(float db) {
         return Math.max(0, Math.min(1, (db + 92) / 72));
     }
@@ -83,13 +111,21 @@ final class SpectrumView extends View {
         super.onDraw(canvas);
         float width = getWidth();
         float bottom = Math.max(0, getHeight() - Math.max(23 * density, paint.getTextSize() + 8 * density));
-        float split = bottom * 0.33f;
+        float split = switch (displayMode) {
+            case SPECTRUM -> bottom;
+            case WATERFALL -> 0;
+            case BOTH -> bottom * 0.33f;
+        };
         canvas.drawColor(0xff0b1422);
-        drawWaterfall(canvas, width, split, bottom);
+        if (displayMode != DisplayMode.SPECTRUM) {
+            drawWaterfall(canvas, width, split, bottom);
+        }
 
-        paint.setColor(0xff304359);
-        paint.setStrokeWidth(density);
-        canvas.drawLine(0, split, width, split, paint);
+        if (displayMode == DisplayMode.BOTH) {
+            paint.setColor(0xff304359);
+            paint.setStrokeWidth(density);
+            canvas.drawLine(0, split, width, split, paint);
+        }
         if (spectrum != null && split > 2) {
             trace.rewind();
             for (int i = 0; i < BINS; ++i) {
