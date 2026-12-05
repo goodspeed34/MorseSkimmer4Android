@@ -1,0 +1,332 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.goodspeed34.morseskimmer4android;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+public final class MainActivity extends Activity {
+    private static final int MIC_REQUEST = 1;
+    private static final ChannelSnapshot[] NO_CHANNELS = new ChannelSnapshot[0];
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable tick = this::updateCapture;
+    private final Tuning tuning = new Tuning();
+    private ChannelSnapshot[] channels = NO_CHANNELS;
+    private CaptureSession capture;
+    private boolean visible;
+    private boolean stopping;
+    private boolean permissionBlocked;
+
+    private SpectrumView plot;
+    private TextView frequency;
+    private TextView metrics;
+    private TextView status;
+    private TextView transcript;
+    private TextView feedback;
+    private ScrollView scroll;
+    private Button listen;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        if (saved != null) {
+            tuning.restore(saved.getFloat("frequency", Float.NaN),
+                    saved.getBoolean("manual"), saved.getString("text", ""));
+        }
+        createScreen();
+        setLabel(status, getString(R.string.ready));
+        refreshTuning(true);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        visible = true;
+        if (permissionBlocked && hasPermission()) {
+            permissionBlocked = false;
+            showFeedback(0);
+        }
+        updateCapture();
+        updateButton();
+    }
+
+    @Override
+    protected void onStop() {
+        visible = false;
+        stopCapture();
+        main.removeCallbacks(tick);
+        super.onStop();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putFloat("frequency", tuning.target());
+        out.putBoolean("manual", tuning.manual());
+        out.putString("text", tuning.text());
+    }
+
+    private void createScreen() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+        }
+        LinearLayout screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
+        screen.setBackgroundColor(0xff12202c);
+        screen.setOnApplyWindowInsetsListener((view, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                var safe = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout());
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            }
+            return insets;
+        });
+        setContentView(screen);
+        screen.requestApplyInsets();
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(16), 0, dp(8), 0);
+        screen.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+
+        frequency = label(20, 0xfff0f6fc);
+        frequency.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        frequency.setSingleLine();
+        bar.addView(frequency, new LinearLayout.LayoutParams(-2, -2));
+
+        metrics = label(14, 0xffb7c7d8);
+        metrics.setSingleLine();
+        metrics.setEllipsize(TextUtils.TruncateAt.END);
+        metrics.setPadding(dp(12), 0, dp(8), 0);
+        bar.addView(metrics, new LinearLayout.LayoutParams(0, -2, 1));
+
+        status = label(14, 0xffa6d5ca);
+        status.setSingleLine();
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        bar.addView(status, new LinearLayout.LayoutParams(-2, -2));
+
+        listen = new Button(this);
+        listen.setAllCaps(false);
+        listen.setTextColor(0xff102822);
+        listen.setBackgroundTintList(new ColorStateList(
+                new int[][]{new int[]{-android.R.attr.state_enabled}, new int[0]},
+                new int[]{0xff9fb3af, 0xff74e3c8}));
+        listen.setOnClickListener(view -> onListenClicked());
+        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-2, -2);
+        buttonParams.setMarginStart(dp(8));
+        bar.addView(listen, buttonParams);
+
+        LinearLayout textPane = new LinearLayout(this);
+        textPane.setOrientation(LinearLayout.VERTICAL);
+        textPane.setBackgroundColor(0xffeef2f4);
+        screen.addView(textPane, new LinearLayout.LayoutParams(-1, 0, 0.64f));
+
+        feedback = label(14, 0xff792f22);
+        feedback.setPadding(dp(16), dp(8), dp(16), 0);
+        feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        feedback.setVisibility(View.GONE);
+        textPane.addView(feedback, new LinearLayout.LayoutParams(-1, -2));
+
+        scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        textPane.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        transcript = label(19, 0xff1c2936);
+        transcript.setTypeface(Typeface.MONOSPACE);
+        transcript.setHintTextColor(0xff526171);
+        transcript.setTextIsSelectable(true);
+        transcript.setGravity(Gravity.TOP | Gravity.START);
+        transcript.setPadding(dp(16), dp(14), dp(16), dp(14));
+        scroll.addView(transcript, new ScrollView.LayoutParams(-1, -2));
+
+        plot = new SpectrumView(this, requested -> {
+            tuning.tap(requested, channels);
+            refreshTuning(true);
+        });
+        screen.addView(plot, new LinearLayout.LayoutParams(-1, 0, 0.36f));
+    }
+
+    private TextView label(float sp, int color) {
+        TextView view = new TextView(this);
+        view.setTextSize(sp);
+        view.setTextColor(color);
+        return view;
+    }
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private boolean hasPermission() {
+        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void onListenClicked() {
+        if (capture != null) {
+            stopCapture();
+        } else if (hasPermission()) {
+            startCapture();
+        } else if (permissionBlocked) {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)));
+        } else {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC_REQUEST);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request != MIC_REQUEST || results.length == 0) {
+            return;
+        }
+        if (hasPermission()) {
+            permissionBlocked = false;
+            if (visible) {
+                startCapture();
+            }
+        } else {
+            permissionBlocked = !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO);
+            showFeedback(permissionBlocked ? R.string.permission_blocked : R.string.permission_needed);
+            updateButton();
+        }
+    }
+
+    private void startCapture() {
+        if (capture != null || !visible) {
+            return;
+        }
+        showFeedback(0);
+        channels = NO_CHANNELS;
+        tuning.resetForCapture();
+        plot.reset();
+        stopping = false;
+        capture = new CaptureSession(this);
+        capture.start();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        refreshTuning(true);
+        updateCapture();
+    }
+
+    private void stopCapture() {
+        if (capture != null && !stopping) {
+            stopping = true;
+            capture.stop();
+            status.setText(R.string.stopping);
+            updateButton();
+        }
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void updateCapture() {
+        main.removeCallbacks(tick);
+        if (capture == null) {
+            return;
+        }
+        CaptureSession.State state = capture.state();
+        CaptureSession.Frame frame = capture.takeLatest();
+        if (frame != null) {
+            long previous = tuning.selected() == null ? 0 : tuning.selected().id();
+            channels = frame.channels();
+            tuning.update(channels);
+            long next = tuning.selected() == null ? 0 : tuning.selected().id();
+            if (frame.spectrum() != null) {
+                plot.addSpectrum(frame.spectrum());
+            }
+            refreshTuning(next != 0 && previous != next);
+        }
+        switch (state) {
+            case STARTING, LISTENING -> {
+                int label = stopping ? R.string.stopping
+                        : state == CaptureSession.State.STARTING ? R.string.starting : R.string.listening;
+                setLabel(status, getString(label));
+                if (visible) {
+                    main.postDelayed(tick, 40);
+                }
+            }
+            default -> {
+                capture = null;
+                stopping = false;
+                status.setText(R.string.stopped);
+                showFeedback(switch (state) {
+                    case INPUT_UNAVAILABLE -> R.string.input_unavailable;
+                    case INPUT_ERROR -> R.string.capture_error;
+                    case DECODER_ERROR -> R.string.decoder_error;
+                    default -> 0;
+                });
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                refreshTuning(false);
+            }
+        }
+        updateButton();
+    }
+
+    private void updateButton() {
+        int title = capture != null ? R.string.stop
+                : permissionBlocked ? R.string.settings : R.string.listen;
+        setLabel(listen, getString(title));
+        listen.setEnabled(!stopping);
+    }
+
+    private void showFeedback(int message) {
+        feedback.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+        if (message != 0) {
+            feedback.setText(message);
+        }
+    }
+
+    private void refreshTuning(boolean switchChannel) {
+        float hz = tuning.frequency();
+        plot.setSelection(hz);
+        boolean selectedFrequency = Float.isFinite(hz);
+        setLabel(frequency, selectedFrequency ? getString(R.string.frequency, Math.round(hz))
+                : getString(R.string.frequency_none));
+        ChannelSnapshot channel = tuning.selected();
+        if (channel == null) {
+            setLabel(metrics, "");
+        } else {
+            String snr = getString(R.string.snr, Math.round(channel.snr()));
+            setLabel(metrics, channel.wpm() > 0
+                    ? getString(R.string.speed, Math.round(channel.wpm())) + "   " + snr : snr);
+        }
+
+        String hint = selectedFrequency ? getString(R.string.waiting_hint, Math.round(hz))
+                : getString(capture == null ? R.string.idle_hint : R.string.scan_hint);
+        if (!TextUtils.equals(transcript.getHint(), hint)) {
+            transcript.setHint(hint);
+        }
+        if ((switchChannel || !transcript.hasSelection())
+                && !TextUtils.equals(transcript.getText(), tuning.text())) {
+            boolean followBottom = switchChannel || !scroll.canScrollVertically(1);
+            transcript.setText(tuning.text());
+            if (followBottom) {
+                scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+            }
+        }
+    }
+
+    private static void setLabel(TextView view, String value) {
+        if (!TextUtils.equals(view.getText(), value)) {
+            view.setText(value);
+        }
+    }
+}

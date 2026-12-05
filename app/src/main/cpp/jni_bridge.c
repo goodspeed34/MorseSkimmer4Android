@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "engine.h"
+
+#include <jni.h>
+#include <stdint.h>
+
+#define BRIDGE(name) Java_io_github_goodspeed34_morseskimmer4android_NativeDecoder_##name
+#define CHANNEL_CLASS "io/github/goodspeed34/morseskimmer4android/ChannelSnapshot"
+
+static skimmer_engine *from_handle(jlong handle)
+{
+    return (skimmer_engine *)(intptr_t)handle;
+}
+
+JNIEXPORT jlong JNICALL BRIDGE(create)(JNIEnv *env, jclass type, jint sample_rate)
+{
+    (void)env;
+    (void)type;
+    return (jlong)(intptr_t)skimmer_create(sample_rate);
+}
+
+JNIEXPORT void JNICALL BRIDGE(destroy)(JNIEnv *env, jclass type, jlong handle)
+{
+    (void)env;
+    (void)type;
+    skimmer_destroy(from_handle(handle));
+}
+
+JNIEXPORT jboolean JNICALL BRIDGE(process)(JNIEnv *env, jclass type, jlong handle,
+                                          jshortArray samples, jint count)
+{
+    (void)type;
+    if (count < 0 || count > (*env)->GetArrayLength(env, samples))
+        return JNI_FALSE;
+    jshort *pcm = (*env)->GetShortArrayElements(env, samples, NULL);
+    if (!pcm)
+        return JNI_FALSE;
+    int ok = skimmer_process(from_handle(handle), pcm, (size_t)count);
+    (*env)->ReleaseShortArrayElements(env, samples, pcm, JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jfloatArray JNICALL BRIDGE(takeSpectrum)(JNIEnv *env, jclass type, jlong handle)
+{
+    (void)type;
+    float db[SKIMMER_BINS];
+    if (!skimmer_take_spectrum(from_handle(handle), db))
+        return NULL;
+    jfloatArray result = (*env)->NewFloatArray(env, SKIMMER_BINS);
+    if (result)
+        (*env)->SetFloatArrayRegion(env, result, 0, SKIMMER_BINS, db);
+    return result;
+}
+
+JNIEXPORT jobjectArray JNICALL BRIDGE(channels)(JNIEnv *env, jclass type, jlong handle)
+{
+    (void)type;
+    morsedec_decoder_t *decoder = skimmer_decoder(from_handle(handle));
+    jclass channel_class = (*env)->FindClass(env, CHANNEL_CLASS);
+    if (!channel_class)
+        return NULL;
+    jmethodID constructor = (*env)->GetMethodID(env, channel_class, "<init>",
+                                               "(JFFFZLjava/lang/String;)V");
+    if (!constructor)
+        return NULL;
+    size_t count = md_get_channel_count(decoder);
+    jobjectArray result = (*env)->NewObjectArray(env, (jsize)count, channel_class, NULL);
+    if (!result)
+        return NULL;
+    for (size_t i = 0; i < count; ++i) {
+        struct morsedec_channel channel;
+        char bytes[3 * MORSEDEC_MESSAGE_CAPACITY + 1];
+        size_t length;
+        if (!md_get_channel(decoder, i, &channel) ||
+            !md_get_text(decoder, channel.id, bytes, sizeof(bytes), &length))
+            return NULL;
+        jchar text[3 * MORSEDEC_MESSAGE_CAPACITY];
+        for (size_t j = 0; j + 1 < length; ++j)
+            text[j] = (unsigned char)bytes[j];
+        jstring message = (*env)->NewString(env, text, (jsize)(length - 1));
+        if (!message)
+            return NULL;
+        jboolean decoding = channel.state == MORSEDEC_STATE_DECODING ||
+                            channel.state == MORSEDEC_STATE_LOCKED_DECODING;
+        jobject value = (*env)->NewObject(env, channel_class, constructor, (jlong)channel.id,
+                                         channel.frequency, channel.snr, channel.wpm,
+                                         (jint)decoding, message);
+        (*env)->DeleteLocalRef(env, message);
+        if (!value)
+            return NULL;
+        (*env)->SetObjectArrayElement(env, result, (jsize)i, value);
+        (*env)->DeleteLocalRef(env, value);
+        if ((*env)->ExceptionCheck(env))
+            return NULL;
+    }
+    return result;
+}
+
+JNIEXPORT jboolean JNICALL BRIDGE(flush)(JNIEnv *env, jclass type, jlong handle)
+{
+    (void)env;
+    (void)type;
+    return md_flush(skimmer_decoder(from_handle(handle))) ? JNI_TRUE : JNI_FALSE;
+}
