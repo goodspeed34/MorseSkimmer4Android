@@ -17,6 +17,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
@@ -59,6 +60,7 @@ public final class MainActivity extends Activity {
                     saved.getBoolean("manual"), saved.getString("text", ""));
         }
         createScreen();
+        hideSystemBars();
         getFragmentManager().addOnBackStackChangedListener(this::updateSettingsVisibility);
         updateSettingsVisibility();
         setPlotMode(SettingsFragment.displayMode(this));
@@ -94,9 +96,39 @@ public final class MainActivity extends Activity {
         out.putString("text", tuning.text());
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            hideSystemBars();
+        }
+    }
+
+    @SuppressWarnings("deprecation") // Android 8 and 9 use the legacy immersive flags.
+    private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            controller.setSystemBarsBehavior(
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+
     private void createScreen() {
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
+        }
+        if (Build.VERSION.SDK_INT >= 28 && Build.VERSION.SDK_INT < 35) {
+            WindowManager.LayoutParams attributes = getWindow().getAttributes();
+            attributes.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(attributes);
         }
         FrameLayout content = new FrameLayout(this);
         content.setBackgroundColor(0xff12202c);
@@ -104,9 +136,17 @@ public final class MainActivity extends Activity {
         screen.setOrientation(LinearLayout.VERTICAL);
         content.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
-                var safe = insets.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout());
+                var safe = insets.getInsets(WindowInsets.Type.displayCutout()
+                        | WindowInsets.Type.captionBar());
                 view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                var cutout = insets.getDisplayCutout();
+                if (cutout == null) {
+                    view.setPadding(0, 0, 0, 0);
+                } else {
+                    view.setPadding(cutout.getSafeInsetLeft(), cutout.getSafeInsetTop(),
+                            cutout.getSafeInsetRight(), cutout.getSafeInsetBottom());
+                }
             }
             return insets;
         });
