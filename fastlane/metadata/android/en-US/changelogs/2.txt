@@ -1,0 +1,1 @@
+The app now starts listening automatically when visible and microphone access is granted. Recognized amateur radio callsigns appear in blue in the decoded transcript.
