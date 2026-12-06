@@ -49,6 +49,7 @@ public final class MainActivity extends Activity {
     private TextView feedback;
     private ScrollView scroll;
     private Button listen;
+    private Button clearText;
     private LinearLayout screen;
     private LinearLayout infoBar;
     private LinearLayout readouts;
@@ -245,6 +246,16 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-2, -2);
         buttonParams.setMarginStart(dp(8));
         controls.addView(listen, buttonParams);
+
+        clearText = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        clearText.setAllCaps(false);
+        clearText.setText(R.string.clear_text);
+        clearText.setContentDescription(getString(R.string.clear_decoded_text));
+        clearText.setOnClickListener(view -> {
+            tuning.clearText();
+            refreshTuning(true);
+        });
+        controls.addView(clearText, new LinearLayout.LayoutParams(-2, -2));
 
         Button settings = new Button(this, null, android.R.attr.borderlessButtonStyle);
         settings.setAllCaps(false);
@@ -478,6 +489,7 @@ public final class MainActivity extends Activity {
                 scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
             }
         }
+        clearText.setEnabled(transcript.length() > 0);
     }
 
     private static void setLabel(TextView view, String value) {

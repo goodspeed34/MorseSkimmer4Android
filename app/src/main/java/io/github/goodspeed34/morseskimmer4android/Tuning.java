@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.goodspeed34.morseskimmer4android;
 
+import java.util.HashMap;
+import java.util.Map;
+
 final class Tuning {
     static final int MIN_HZ = 250;
     static final int MAX_HZ = 2500;
@@ -10,6 +13,7 @@ final class Tuning {
     private boolean manual;
     private ChannelSnapshot selected;
     private String text = "";
+    private final Map<Long, Long> clearedThrough = new HashMap<>();
 
     void resetForCapture() {
         if (!manual) {
@@ -17,6 +21,7 @@ final class Tuning {
         }
         selected = null;
         text = "";
+        clearedThrough.clear();
     }
 
     void restore(float frequency, boolean wasManual, String previousText) {
@@ -37,6 +42,7 @@ final class Tuning {
     }
 
     void update(ChannelSnapshot[] channels) {
+        clearedThrough.keySet().removeIf(id -> !containsChannel(channels, id));
         if (selected != null) {
             for (ChannelSnapshot channel : channels) {
                 if (selected.id() == channel.id() && channel.frequency() >= MIN_HZ
@@ -79,7 +85,26 @@ final class Tuning {
 
     private void follow(ChannelSnapshot channel) {
         selected = channel;
-        text = channel.text();
+        Long cutoff = clearedThrough.get(channel.id());
+        text = cutoff == null ? channel.text() : channel.textAfter(cutoff);
+    }
+
+    void clearText() {
+        if (selected != null && !selected.text().isEmpty()) {
+            // Snapshots overlap and can revise their tail. Keep the cutoff
+            // on the decoder's timebase, even after old characters roll off.
+            clearedThrough.merge(selected.id(), selected.lastOrdinal(), Math::max);
+        }
+        text = "";
+    }
+
+    private static boolean containsChannel(ChannelSnapshot[] channels, long id) {
+        for (ChannelSnapshot channel : channels) {
+            if (channel.id() == id) {
+                return true;
+            }
+        }
+        return false;
     }
 
     float target() { return target; }

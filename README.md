@@ -11,7 +11,8 @@ tapping the spectrum or waterfall.
 3. Tap either plot to pick another carrier, or tap an empty frequency to wait
    for a signal there. The scale and frequency readout show audio tones in Hz.
 4. Tap **Stop** to finish decoding and review the last text. Long press text
-   to select and copy it. Starting a new capture clears the previous session.
+   to select and copy it. Tap **Clear** to empty the selected transcript
+   while keeping its frequency. Starting a new capture clears the previous session.
 
 The app defaults to landscape on phones. Under **Settings → Screen orientation**,
 choose **Portrait** or **Follow device** to change that. Capture stops when the

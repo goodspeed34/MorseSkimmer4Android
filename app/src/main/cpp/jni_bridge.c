@@ -60,7 +60,7 @@ JNIEXPORT jobjectArray JNICALL BRIDGE(channels)(JNIEnv *env, jclass type, jlong 
     if (!channel_class)
         return NULL;
     jmethodID constructor = (*env)->GetMethodID(env, channel_class, "<init>",
-                                               "(JFFFZLjava/lang/String;)V");
+                                               "(JFFFZLjava/lang/String;[J)V");
     if (!constructor)
         return NULL;
     size_t count = md_get_channel_count(decoder);
@@ -69,23 +69,38 @@ JNIEXPORT jobjectArray JNICALL BRIDGE(channels)(JNIEnv *env, jclass type, jlong 
         return NULL;
     for (size_t i = 0; i < count; ++i) {
         struct morsedec_channel channel;
-        char bytes[3 * MORSEDEC_MESSAGE_CAPACITY + 1];
-        size_t length;
+        const struct morsedec_character *characters;
+        size_t character_count;
         if (!md_get_channel(decoder, i, &channel) ||
-            !md_get_text(decoder, channel.id, bytes, sizeof(bytes), &length))
+            !md_get_characters(decoder, channel.id, &characters, &character_count))
             return NULL;
         jchar text[3 * MORSEDEC_MESSAGE_CAPACITY];
-        for (size_t j = 0; j + 1 < length; ++j)
-            text[j] = (unsigned char)bytes[j];
-        jstring message = (*env)->NewString(env, text, (jsize)(length - 1));
+        jlong ordinals[3 * MORSEDEC_MESSAGE_CAPACITY];
+        jsize length = 0;
+        for (size_t j = 0; j < character_count; ++j) {
+            const struct morsedec_character *character = &characters[j];
+            text[length] = character->character;
+            ordinals[length++] = (jlong)character->ordinal;
+            for (int space = 0; space < character->word_end; ++space) {
+                text[length] = ' ';
+                ordinals[length++] = (jlong)character->ordinal;
+            }
+        }
+        jstring message = (*env)->NewString(env, text, length);
         if (!message)
             return NULL;
+        jlongArray positions = (*env)->NewLongArray(env, length);
+        if (!positions)
+            return NULL;
+        if (length)
+            (*env)->SetLongArrayRegion(env, positions, 0, length, ordinals);
         jboolean decoding = channel.state == MORSEDEC_STATE_DECODING ||
                             channel.state == MORSEDEC_STATE_LOCKED_DECODING;
         jobject value = (*env)->NewObject(env, channel_class, constructor, (jlong)channel.id,
                                          channel.frequency, channel.snr, channel.wpm,
-                                         (jint)decoding, message);
+                                         (jint)decoding, message, positions);
         (*env)->DeleteLocalRef(env, message);
+        (*env)->DeleteLocalRef(env, positions);
         if (!value)
             return NULL;
         (*env)->SetObjectArrayElement(env, result, (jsize)i, value);
