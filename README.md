@@ -13,8 +13,9 @@ tapping the spectrum or waterfall.
 4. Tap **Stop** to finish decoding and review the last text. Long press text
    to select and copy it. Starting a new capture clears the previous session.
 
-The app requests landscape on phones. Capture stops when the app leaves the
-foreground. Audio and decoded text are processed on the device.
+The app defaults to landscape on phones. Under **Settings → Screen orientation**,
+choose **Portrait** or **Follow device** to change that. Capture stops when the
+app leaves the foreground. Audio and decoded text are processed on the device.
 
 In **Settings**, use **Signal display** to choose **Spectrum**, **Waterfall**,
 or **Spectrum & Waterfall**. Settings also shows the app version, the full

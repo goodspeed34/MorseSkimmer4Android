@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -25,11 +26,25 @@ public final class SettingsFragment extends PreferenceFragment {
     private static final int SAVE_SOURCE_REQUEST = 1;
     private static final String SOURCE_ARCHIVE = "MorseSkimmer4Android-source.zip";
     private static final String DISPLAY_KEY = "plot_display";
+    private static final String ORIENTATION_KEY = "screen_orientation";
+    private static final String LANDSCAPE = "landscape";
+    private static final String PORTRAIT = "portrait";
+    private static final String FOLLOW_DEVICE = "device";
 
     static SpectrumView.DisplayMode displayMode(Context context) {
         String value = PreferenceManager.getDefaultSharedPreferences(context)
                 .getString(DISPLAY_KEY, SpectrumView.DisplayMode.BOTH.name());
         return SpectrumView.DisplayMode.fromPreference(value);
+    }
+
+    static int requestedOrientation(Context context) {
+        String value = PreferenceManager.getDefaultSharedPreferences(context)
+                .getString(ORIENTATION_KEY, LANDSCAPE);
+        return switch (value) {
+            case PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+            case FOLLOW_DEVICE -> ActivityInfo.SCREEN_ORIENTATION_USER;
+            default -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        };
     }
 
     @Override
@@ -60,6 +75,23 @@ public final class SettingsFragment extends PreferenceFragment {
             return true;
         });
         screen.addPreference(display);
+
+        ListPreference orientation = new ListPreference(activity);
+        orientation.setKey(ORIENTATION_KEY);
+        orientation.setTitle(R.string.screen_orientation);
+        orientation.setDialogTitle(R.string.screen_orientation);
+        orientation.setEntries(new CharSequence[]{getText(R.string.landscape),
+                getText(R.string.portrait), getText(R.string.follow_device)});
+        orientation.setEntryValues(new CharSequence[]{LANDSCAPE, PORTRAIT, FOLLOW_DEVICE});
+        orientation.setDefaultValue(LANDSCAPE);
+        orientation.setSummary("%s");
+        orientation.setOnPreferenceChangeListener((preference, value) -> {
+            MainActivity host = requireSettingsActivity();
+            // Apply after ListPreference has saved the new selection.
+            host.getWindow().getDecorView().post(host::applyOrientationPreference);
+            return true;
+        });
+        screen.addPreference(orientation);
 
         screen.addPreference(link(R.string.about, () -> page(R.string.about)
                 .setMessage(getString(R.string.about_details, BuildConfig.VERSION_NAME)).show()));

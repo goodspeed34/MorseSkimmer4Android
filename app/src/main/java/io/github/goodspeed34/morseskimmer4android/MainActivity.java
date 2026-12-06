@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -49,6 +50,9 @@ public final class MainActivity extends Activity {
     private ScrollView scroll;
     private Button listen;
     private LinearLayout screen;
+    private LinearLayout infoBar;
+    private LinearLayout readouts;
+    private LinearLayout controls;
     private LinearLayout settingsPanel;
     private OnBackInvokedCallback settingsBack;
 
@@ -60,6 +64,7 @@ public final class MainActivity extends Activity {
                     saved.getBoolean("manual"), saved.getString("text", ""));
         }
         createScreen();
+        applyOrientationPreference();
         hideSystemBars();
         getFragmentManager().addOnBackStackChangedListener(this::updateSettingsVisibility);
         updateSettingsVisibility();
@@ -78,6 +83,19 @@ public final class MainActivity extends Activity {
         }
         updateCapture();
         updateButton();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        layoutInfoBar(configuration);
+    }
+
+    void applyOrientationPreference() {
+        int orientation = SettingsFragment.requestedOrientation(this);
+        if (getRequestedOrientation() != orientation) {
+            setRequestedOrientation(orientation);
+        }
     }
 
     @Override
@@ -155,44 +173,7 @@ public final class MainActivity extends Activity {
         setContentView(content);
         content.requestApplyInsets();
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(16), 0, dp(8), 0);
-        screen.addView(bar, new LinearLayout.LayoutParams(-1, -2));
-
-        frequency = label(20, 0xfff0f6fc);
-        frequency.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        frequency.setSingleLine();
-        bar.addView(frequency, new LinearLayout.LayoutParams(-2, -2));
-
-        metrics = label(14, 0xffb7c7d8);
-        metrics.setSingleLine();
-        metrics.setEllipsize(TextUtils.TruncateAt.END);
-        metrics.setPadding(dp(12), 0, dp(8), 0);
-        bar.addView(metrics, new LinearLayout.LayoutParams(0, -2, 1));
-
-        status = label(14, 0xffa6d5ca);
-        status.setSingleLine();
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        bar.addView(status, new LinearLayout.LayoutParams(-2, -2));
-
-        listen = new Button(this);
-        listen.setAllCaps(false);
-        listen.setTextColor(0xff102822);
-        listen.setBackgroundTintList(new ColorStateList(
-                new int[][]{new int[]{-android.R.attr.state_enabled}, new int[0]},
-                new int[]{0xff9fb3af, 0xff74e3c8}));
-        listen.setOnClickListener(view -> onListenClicked());
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-2, -2);
-        buttonParams.setMarginStart(dp(8));
-        bar.addView(listen, buttonParams);
-
-        Button settings = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        settings.setAllCaps(false);
-        settings.setText(R.string.settings);
-        settings.setTextColor(0xfff0f6fc);
-        settings.setOnClickListener(view -> showSettings());
-        bar.addView(settings, new LinearLayout.LayoutParams(-2, -2));
+        createInfoBar();
 
         LinearLayout textPane = new LinearLayout(this);
         textPane.setOrientation(LinearLayout.VERTICAL);
@@ -222,6 +203,68 @@ public final class MainActivity extends Activity {
             refreshTuning(true);
         });
         screen.addView(plot, new LinearLayout.LayoutParams(-1, 0, 0.36f));
+    }
+
+    private void createInfoBar() {
+        infoBar = new LinearLayout(this);
+        infoBar.setGravity(Gravity.CENTER_VERTICAL);
+        infoBar.setPadding(dp(16), 0, dp(8), 0);
+        screen.addView(infoBar, new LinearLayout.LayoutParams(-1, -2));
+
+        readouts = new LinearLayout(this);
+        readouts.setGravity(Gravity.CENTER_VERTICAL);
+        infoBar.addView(readouts);
+        controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        infoBar.addView(controls);
+
+        frequency = label(20, 0xfff0f6fc);
+        frequency.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        frequency.setSingleLine();
+        readouts.addView(frequency, new LinearLayout.LayoutParams(-2, -2));
+
+        metrics = label(14, 0xffb7c7d8);
+        metrics.setSingleLine();
+        metrics.setEllipsize(TextUtils.TruncateAt.END);
+        metrics.setPadding(dp(12), 0, dp(8), 0);
+        readouts.addView(metrics, new LinearLayout.LayoutParams(0, -2, 1));
+
+        status = label(14, 0xffa6d5ca);
+        status.setSingleLine();
+        status.setEllipsize(TextUtils.TruncateAt.END);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        controls.addView(status);
+
+        listen = new Button(this);
+        listen.setAllCaps(false);
+        listen.setTextColor(0xff102822);
+        listen.setBackgroundTintList(new ColorStateList(
+                new int[][]{new int[]{-android.R.attr.state_enabled}, new int[0]},
+                new int[]{0xff9fb3af, 0xff74e3c8}));
+        listen.setOnClickListener(view -> onListenClicked());
+        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-2, -2);
+        buttonParams.setMarginStart(dp(8));
+        controls.addView(listen, buttonParams);
+
+        Button settings = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        settings.setAllCaps(false);
+        settings.setText(R.string.settings);
+        settings.setTextColor(0xfff0f6fc);
+        settings.setOnClickListener(view -> showSettings());
+        controls.addView(settings, new LinearLayout.LayoutParams(-2, -2));
+        layoutInfoBar(getResources().getConfiguration());
+    }
+
+    private void layoutInfoBar(Configuration configuration) {
+        boolean stacked = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+                || configuration.screenWidthDp < 480;
+        infoBar.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        readouts.setPadding(0, stacked ? dp(8) : 0, 0, 0);
+        readouts.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : 0,
+                -2, stacked ? 0 : 1));
+        controls.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : -2, -2));
+        status.setLayoutParams(new LinearLayout.LayoutParams(stacked ? 0 : -2,
+                -2, stacked ? 1 : 0));
     }
 
     private View createSettingsPanel() {
