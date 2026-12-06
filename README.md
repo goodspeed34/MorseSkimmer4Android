@@ -6,18 +6,18 @@ tapping the spectrum or waterfall.
 
 1. Play receiver audio near the phone microphone, or connect a compatible USB
    audio interface and let Android route it as the input.
-2. Tap **Listen** and grant microphone permission. The first carrier that
-   produces text is selected automatically.
+2. Open the app and grant microphone permission. It listens automatically
+   while visible and selects the first carrier that produces text.
 3. Tap either plot to pick another carrier, or tap an empty frequency to wait
    for a signal there. Recognized callsigns appear in blue. The scale and
    frequency readout show audio tones in Hz.
-4. Tap **Stop** to finish decoding and review the last text. Long press text
-   to select and copy it. Tap **Clear** to empty the selected transcript
-   while keeping its frequency. Starting a new capture clears the previous session.
+4. Long press text to select and copy it. Tap **Clear** to empty the selected
+   transcript while keeping its frequency.
 
 The app follows the device orientation by default. Under **Settings → Screen orientation**,
-choose **Landscape** or **Portrait** to lock it. Capture stops when the
-app leaves the foreground. Audio and decoded text are processed on the device.
+choose **Landscape** or **Portrait** to lock it. Capture stops when the app
+leaves the foreground and resumes when you return. Audio and decoded text are
+processed on the device.
 
 In **Settings**, use **Signal display** to choose **Spectrum**, **Waterfall**,
 or **Spectrum & Waterfall**. Settings also shows the app version and the full

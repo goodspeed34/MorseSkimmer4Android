@@ -20,7 +20,6 @@ final class Tuning {
             target = Float.NaN;
         }
         selected = null;
-        text = DecodedText.EMPTY;
         clearedThrough.clear();
     }
 

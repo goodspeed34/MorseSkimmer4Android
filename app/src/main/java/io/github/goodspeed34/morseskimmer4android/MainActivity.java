@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.preference.PreferenceManager;
 import android.provider.Settings;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -33,6 +34,7 @@ import android.widget.TextView;
 
 public final class MainActivity extends Activity {
     private static final int MIC_REQUEST = 1;
+    private static final String MIC_PROMPTED = "microphone_prompted";
     private static final ChannelSnapshot[] NO_CHANNELS = new ChannelSnapshot[0];
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -42,17 +44,15 @@ public final class MainActivity extends Activity {
     private ChannelSnapshot[] channels = NO_CHANNELS;
     private CaptureSession capture;
     private boolean visible;
-    private boolean stopping;
-    private boolean permissionBlocked;
 
     private SpectrumView plot;
     private TextView frequency;
     private TextView metrics;
-    private TextView status;
     private TextView transcript;
     private TextView feedback;
+    private LinearLayout feedbackRow;
+    private Button feedbackAction;
     private ScrollView scroll;
-    private Button listen;
     private Button clearText;
     private LinearLayout screen;
     private LinearLayout infoBar;
@@ -76,7 +76,6 @@ public final class MainActivity extends Activity {
         getFragmentManager().addOnBackStackChangedListener(this::updateSettingsVisibility);
         updateSettingsVisibility();
         setPlotMode(SettingsFragment.displayMode(this));
-        setLabel(status, getString(R.string.ready));
         refreshTuning(true);
     }
 
@@ -84,12 +83,19 @@ public final class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         visible = true;
-        if (permissionBlocked && hasPermission()) {
-            permissionBlocked = false;
-            showFeedback(0);
+        if (capture != null) {
+            updateCapture();
+        } else if (hasPermission()) {
+            startCapture();
+        } else {
+            var preferences = PreferenceManager.getDefaultSharedPreferences(this);
+            if (preferences.getBoolean(MIC_PROMPTED, false)) {
+                showPermissionFeedback();
+            } else {
+                preferences.edit().putBoolean(MIC_PROMPTED, true).apply();
+                requestMicrophonePermission();
+            }
         }
-        updateCapture();
-        updateButton();
     }
 
     @Override
@@ -108,8 +114,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStop() {
         visible = false;
-        stopCapture();
+        if (capture != null) {
+            capture.stop();
+        }
         main.removeCallbacks(tick);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         super.onStop();
     }
 
@@ -188,11 +197,20 @@ public final class MainActivity extends Activity {
         textPane.setBackgroundColor(0xffeef2f4);
         screen.addView(textPane, new LinearLayout.LayoutParams(-1, 0, 0.64f));
 
+        feedbackRow = new LinearLayout(this);
+        feedbackRow.setGravity(Gravity.CENTER_VERTICAL);
+        feedbackRow.setPadding(dp(16), 0, dp(8), 0);
+        feedbackRow.setVisibility(View.GONE);
+        textPane.addView(feedbackRow, new LinearLayout.LayoutParams(-1, -2));
+
         feedback = label(14, 0xff792f22);
-        feedback.setPadding(dp(16), dp(8), dp(16), 0);
         feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        feedback.setVisibility(View.GONE);
-        textPane.addView(feedback, new LinearLayout.LayoutParams(-1, -2));
+        feedbackRow.addView(feedback, new LinearLayout.LayoutParams(0, -2, 1));
+        feedbackAction = new Button(this);
+        feedbackAction.setAllCaps(false);
+        feedbackAction.setTextColor(0xffeef2f4);
+        feedbackAction.setBackgroundTintList(ColorStateList.valueOf(0xff34485c));
+        feedbackRow.addView(feedbackAction, new LinearLayout.LayoutParams(-2, -2));
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -237,23 +255,6 @@ public final class MainActivity extends Activity {
         metrics.setPadding(dp(12), 0, dp(8), 0);
         readouts.addView(metrics, new LinearLayout.LayoutParams(0, -2, 1));
 
-        status = label(14, 0xffa6d5ca);
-        status.setSingleLine();
-        status.setEllipsize(TextUtils.TruncateAt.END);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        controls.addView(status);
-
-        listen = new Button(this);
-        listen.setAllCaps(false);
-        listen.setTextColor(0xff102822);
-        listen.setBackgroundTintList(new ColorStateList(
-                new int[][]{new int[]{-android.R.attr.state_enabled}, new int[0]},
-                new int[]{0xff9fb3af, 0xff74e3c8}));
-        listen.setOnClickListener(view -> onListenClicked());
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-2, -2);
-        buttonParams.setMarginStart(dp(8));
-        controls.addView(listen, buttonParams);
-
         clearText = new Button(this, null, android.R.attr.borderlessButtonStyle);
         clearText.setAllCaps(false);
         clearText.setText(R.string.clear_text);
@@ -281,8 +282,7 @@ public final class MainActivity extends Activity {
         readouts.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : 0,
                 -2, stacked ? 0 : 1));
         controls.setLayoutParams(new LinearLayout.LayoutParams(stacked ? -1 : -2, -2));
-        status.setLayoutParams(new LinearLayout.LayoutParams(stacked ? 0 : -2,
-                -2, stacked ? 1 : 0));
+        controls.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
     }
 
     private View createSettingsPanel() {
@@ -354,61 +354,47 @@ public final class MainActivity extends Activity {
         return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
-    private void onListenClicked() {
-        if (capture != null) {
-            stopCapture();
-        } else if (hasPermission()) {
-            startCapture();
-        } else if (permissionBlocked) {
-            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", getPackageName(), null)));
+    private void requestMicrophonePermission() {
+        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC_REQUEST);
+    }
+
+    private void showPermissionFeedback() {
+        if (shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+            showFeedback(R.string.permission_needed, R.string.allow_microphone,
+                    this::requestMicrophonePermission);
         } else {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC_REQUEST);
+            showFeedback(R.string.permission_blocked, R.string.app_settings,
+                    () -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", getPackageName(), null))));
         }
     }
 
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
-        if (request != MIC_REQUEST || results.length == 0) {
+        if (request != MIC_REQUEST) {
             return;
         }
         if (hasPermission()) {
-            permissionBlocked = false;
-            if (visible) {
-                startCapture();
-            }
+            startCapture();
         } else {
-            permissionBlocked = !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO);
-            showFeedback(permissionBlocked ? R.string.permission_blocked : R.string.permission_needed);
-            updateButton();
+            showPermissionFeedback();
         }
     }
 
     private void startCapture() {
-        if (capture != null || !visible) {
+        if (capture != null || !visible || !hasPermission()) {
             return;
         }
-        showFeedback(0);
+        feedbackRow.setVisibility(View.GONE);
         channels = NO_CHANNELS;
         tuning.resetForCapture();
         plot.reset();
-        stopping = false;
         capture = new CaptureSession(this);
         capture.start();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         refreshTuning(true);
         updateCapture();
-    }
-
-    private void stopCapture() {
-        if (capture != null && !stopping) {
-            stopping = true;
-            capture.stop();
-            status.setText(R.string.stopping);
-            updateButton();
-        }
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     private void updateCapture() {
@@ -430,42 +416,41 @@ public final class MainActivity extends Activity {
         }
         switch (state) {
             case STARTING, LISTENING -> {
-                int label = stopping ? R.string.stopping
-                        : state == CaptureSession.State.STARTING ? R.string.starting : R.string.listening;
-                setLabel(status, getString(label));
                 if (visible) {
                     main.postDelayed(tick, 40);
                 }
             }
             default -> {
                 capture = null;
-                stopping = false;
-                status.setText(R.string.stopped);
-                showFeedback(switch (state) {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                if (!visible) {
+                    return;
+                }
+                if (!hasPermission()) {
+                    showPermissionFeedback();
+                    return;
+                }
+                if (state == CaptureSession.State.STOPPED) {
+                    startCapture();
+                    return;
+                }
+                int message = switch (state) {
                     case INPUT_UNAVAILABLE -> R.string.input_unavailable;
                     case INPUT_ERROR -> R.string.capture_error;
                     case DECODER_ERROR -> R.string.decoder_error;
                     default -> 0;
-                });
-                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                };
+                showFeedback(message, R.string.retry, this::startCapture);
                 refreshTuning(false);
             }
         }
-        updateButton();
     }
 
-    private void updateButton() {
-        int title = capture != null ? R.string.stop
-                : permissionBlocked ? R.string.app_settings : R.string.listen;
-        setLabel(listen, getString(title));
-        listen.setEnabled(!stopping);
-    }
-
-    private void showFeedback(int message) {
-        feedback.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
-        if (message != 0) {
-            feedback.setText(message);
-        }
+    private void showFeedback(int message, int action, Runnable onClick) {
+        feedback.setText(message);
+        feedbackAction.setText(action);
+        feedbackAction.setOnClickListener(view -> onClick.run());
+        feedbackRow.setVisibility(View.VISIBLE);
     }
 
     private void refreshTuning(boolean switchChannel) {
@@ -484,7 +469,7 @@ public final class MainActivity extends Activity {
         }
 
         String hint = selectedFrequency ? getString(R.string.waiting_hint, Math.round(hz))
-                : getString(capture == null ? R.string.idle_hint : R.string.scan_hint);
+                : getString(R.string.scan_hint);
         if (!TextUtils.equals(transcript.getHint(), hint)) {
             transcript.setHint(hint);
         }

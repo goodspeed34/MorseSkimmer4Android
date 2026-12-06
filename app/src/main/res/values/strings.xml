@@ -1,7 +1,5 @@
 <resources>
     <string name="app_name">Morse Skimmer</string>
-    <string name="listen">Listen</string>
-    <string name="stop">Stop</string>
     <string name="clear_text">Clear</string>
     <string name="clear_decoded_text">Clear decoded text</string>
     <string name="settings">Settings</string>
@@ -25,17 +23,13 @@
     <string name="browser_unavailable">No browser is available to open this link.</string>
     <string name="close">Close</string>
     <string name="back">Back</string>
-    <string name="ready">Ready</string>
-    <string name="starting">Starting…</string>
-    <string name="listening">Listening</string>
-    <string name="stopping">Stopping…</string>
-    <string name="stopped">Stopped</string>
+    <string name="allow_microphone">Allow microphone</string>
+    <string name="retry">Retry</string>
     <string name="permission_needed">Allow microphone access to listen for CW.</string>
     <string name="permission_blocked">Enable microphone access in Settings to listen for CW.</string>
     <string name="input_unavailable">Audio input unavailable. Check the microphone or USB audio device.</string>
-    <string name="capture_error">Audio input stopped. Check the device and tap Listen to retry.</string>
-    <string name="decoder_error">Could not run the CW decoder. Tap Listen to retry.</string>
-    <string name="idle_hint">Tap Listen to start decoding CW.</string>
+    <string name="capture_error">Audio input stopped. Check the device and try again.</string>
+    <string name="decoder_error">Could not run the CW decoder.</string>
     <string name="scan_hint">Waiting for CW. Tap the signal display to choose a frequency.</string>
     <string name="waiting_hint">Waiting for CW at %1$d Hz.</string>
     <string name="frequency_none">— Hz</string>
