@@ -1,0 +1,1 @@
+First public preview. Decode multiple CW signals from live audio, select a carrier from the spectrum or waterfall, and read or clear its transcript. Includes portrait and landscape layouts and a Simplified Chinese interface.

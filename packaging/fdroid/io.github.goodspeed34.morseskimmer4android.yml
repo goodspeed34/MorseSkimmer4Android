@@ -1,0 +1,33 @@
+Categories:
+  - Multimedia
+License: GPL-3.0-or-later
+AuthorName: Gong BI1XJT
+AuthorEmail: BI1XJT@rad1o.cn
+WebSite: https://morse.rad1o.cn
+SourceCode: https://github.com/goodspeed34/MorseSkimmer4Android
+IssueTracker: https://github.com/goodspeed34/MorseSkimmer4Android/issues
+Changelog: https://github.com/goodspeed34/MorseSkimmer4Android/releases
+
+RepoType: git
+Repo: https://github.com/goodspeed34/MorseSkimmer4Android.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: 184df766975ceb5d93b8c74ecc424122d5b53b18
+    subdir: app
+    sudo: sdkmanager 'cmake;3.22.1'
+    gradle:
+      - yes
+    rm:
+      - docs/droidrtty-reference.png
+    # Original FFTW source distribution. CMake verifies its SHA-256 before
+    # extracting it and compiles the library from its C sources.
+    scanignore:
+      - third_party/fftw-3.3.10.tar.gz
+    ndk: 28.2.13676358
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

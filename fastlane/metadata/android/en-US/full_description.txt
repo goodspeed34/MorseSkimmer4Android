@@ -1,0 +1,5 @@
+Morse Skimmer decodes live amateur radio CW (Morse code) from receiver audio. Use the phone microphone or a compatible USB audio interface that Android routes as its input.
+
+Watch the spectrum, waterfall, or both to find signals. Tap a frequency to read its decoded text, or wait there for a carrier to appear. The decoder tracks multiple carriers at once, so you can switch between their transcripts.
+
+The app is receive-only and uses libmorsedec. Audio and decoded text are processed on the device. The interface supports English and Simplified Chinese.
