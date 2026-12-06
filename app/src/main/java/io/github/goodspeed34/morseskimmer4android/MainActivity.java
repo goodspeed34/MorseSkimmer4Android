@@ -194,7 +194,7 @@ public final class MainActivity extends Activity {
         transcript = label(19, 0xff1c2936);
         transcript.setHintTextColor(0xff526171);
         transcript.setTextIsSelectable(true);
-        transcript.setTypeface(Typeface.MONOSPACE);
+        transcript.setTypeface(getResources().getFont(R.font.liberation_mono_regular));
         transcript.setGravity(Gravity.TOP | Gravity.START);
         transcript.setPadding(dp(16), dp(14), dp(16), dp(14));
         scroll.addView(transcript, new ScrollView.LayoutParams(-1, -2));
