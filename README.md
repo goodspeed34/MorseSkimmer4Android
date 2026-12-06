@@ -9,7 +9,8 @@ tapping the spectrum or waterfall.
 2. Tap **Listen** and grant microphone permission. The first carrier that
    produces text is selected automatically.
 3. Tap either plot to pick another carrier, or tap an empty frequency to wait
-   for a signal there. The scale and frequency readout show audio tones in Hz.
+   for a signal there. Recognized callsigns appear in blue. The scale and
+   frequency readout show audio tones in Hz.
 4. Tap **Stop** to finish decoding and review the last text. Long press text
    to select and copy it. Tap **Clear** to empty the selected transcript
    while keeping its frequency. Starting a new capture clears the previous session.

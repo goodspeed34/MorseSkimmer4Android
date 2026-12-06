@@ -12,7 +12,7 @@ final class Tuning {
     private float target = Float.NaN;
     private boolean manual;
     private ChannelSnapshot selected;
-    private String text = "";
+    private DecodedText text = DecodedText.EMPTY;
     private final Map<Long, Long> clearedThrough = new HashMap<>();
 
     void resetForCapture() {
@@ -20,11 +20,11 @@ final class Tuning {
             target = Float.NaN;
         }
         selected = null;
-        text = "";
+        text = DecodedText.EMPTY;
         clearedThrough.clear();
     }
 
-    void restore(float frequency, boolean wasManual, String previousText) {
+    void restore(float frequency, boolean wasManual, DecodedText previousText) {
         target = frequency;
         manual = wasManual;
         text = previousText;
@@ -34,7 +34,7 @@ final class Tuning {
         target = Math.max(MIN_HZ, Math.min(MAX_HZ, frequency));
         manual = true;
         selected = null;
-        text = "";
+        text = DecodedText.EMPTY;
         update(channels);
         if (selected != null) {
             target = selected.frequency();
@@ -85,8 +85,7 @@ final class Tuning {
 
     private void follow(ChannelSnapshot channel) {
         selected = channel;
-        Long cutoff = clearedThrough.get(channel.id());
-        text = cutoff == null ? channel.text() : channel.textAfter(cutoff);
+        text = channel.decodedText(clearedThrough.get(channel.id()));
     }
 
     void clearText() {
@@ -95,7 +94,7 @@ final class Tuning {
             // on the decoder's timebase, even after old characters roll off.
             clearedThrough.merge(selected.id(), selected.lastOrdinal(), Math::max);
         }
-        text = "";
+        text = DecodedText.EMPTY;
     }
 
     private static boolean containsChannel(ChannelSnapshot[] channels, long id) {
@@ -111,5 +110,5 @@ final class Tuning {
     boolean manual() { return manual; }
     float frequency() { return selected == null ? target : selected.frequency(); }
     ChannelSnapshot selected() { return selected; }
-    String text() { return text; }
+    DecodedText text() { return text; }
 }

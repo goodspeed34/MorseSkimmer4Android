@@ -14,7 +14,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -35,6 +38,7 @@ public final class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable tick = this::updateCapture;
     private final Tuning tuning = new Tuning();
+    private DecodedText renderedText = DecodedText.EMPTY;
     private ChannelSnapshot[] channels = NO_CHANNELS;
     private CaptureSession capture;
     private boolean visible;
@@ -61,8 +65,10 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         if (saved != null) {
+            boolean[] callsigns = saved.getBooleanArray("callsigns");
             tuning.restore(saved.getFloat("frequency", Float.NaN),
-                    saved.getBoolean("manual"), saved.getString("text", ""));
+                    saved.getBoolean("manual"), new DecodedText(saved.getString("text", ""),
+                            callsigns == null ? new boolean[0] : callsigns));
         }
         createScreen();
         applyOrientationPreference();
@@ -112,7 +118,8 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
         out.putFloat("frequency", tuning.target());
         out.putBoolean("manual", tuning.manual());
-        out.putString("text", tuning.text());
+        out.putString("text", tuning.text().value());
+        out.putBooleanArray("callsigns", tuning.text().callsigns());
     }
 
     @Override
@@ -481,15 +488,36 @@ public final class MainActivity extends Activity {
         if (!TextUtils.equals(transcript.getHint(), hint)) {
             transcript.setHint(hint);
         }
-        if ((switchChannel || !transcript.hasSelection())
-                && !TextUtils.equals(transcript.getText(), tuning.text())) {
+        DecodedText decoded = tuning.text();
+        if ((switchChannel || !transcript.hasSelection()) && !decoded.sameContent(renderedText)) {
             boolean followBottom = switchChannel || !scroll.canScrollVertically(1);
-            transcript.setText(tuning.text());
+            transcript.setText(highlightCallsigns(decoded));
+            renderedText = decoded;
             if (followBottom) {
                 scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
             }
         }
         clearText.setEnabled(transcript.length() > 0);
+    }
+
+    private static CharSequence highlightCallsigns(DecodedText decoded) {
+        boolean[] callsigns = decoded.callsigns();
+        SpannableString text = new SpannableString(decoded.value());
+        int start = 0;
+        while (start < callsigns.length) {
+            if (!callsigns[start]) {
+                start++;
+                continue;
+            }
+            int end = start + 1;
+            while (end < callsigns.length && callsigns[end]) {
+                end++;
+            }
+            text.setSpan(new ForegroundColorSpan(0xff0056a6), start, end,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            start = end;
+        }
+        return text;
     }
 
     private static void setLabel(TextView view, String value) {

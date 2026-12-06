@@ -60,7 +60,7 @@ JNIEXPORT jobjectArray JNICALL BRIDGE(channels)(JNIEnv *env, jclass type, jlong 
     if (!channel_class)
         return NULL;
     jmethodID constructor = (*env)->GetMethodID(env, channel_class, "<init>",
-                                               "(JFFFZLjava/lang/String;[J)V");
+                                               "(JFFFZLjava/lang/String;[J[Z)V");
     if (!constructor)
         return NULL;
     size_t count = md_get_channel_count(decoder);
@@ -76,13 +76,16 @@ JNIEXPORT jobjectArray JNICALL BRIDGE(channels)(JNIEnv *env, jclass type, jlong 
             return NULL;
         jchar text[3 * MORSEDEC_MESSAGE_CAPACITY];
         jlong ordinals[3 * MORSEDEC_MESSAGE_CAPACITY];
+        jboolean callsigns[3 * MORSEDEC_MESSAGE_CAPACITY];
         jsize length = 0;
         for (size_t j = 0; j < character_count; ++j) {
             const struct morsedec_character *character = &characters[j];
             text[length] = character->character;
+            callsigns[length] = character->word_type == MORSEDEC_WORD_CALLSIGN;
             ordinals[length++] = (jlong)character->ordinal;
             for (int space = 0; space < character->word_end; ++space) {
                 text[length] = ' ';
+                callsigns[length] = JNI_FALSE;
                 ordinals[length++] = (jlong)character->ordinal;
             }
         }
@@ -92,15 +95,21 @@ JNIEXPORT jobjectArray JNICALL BRIDGE(channels)(JNIEnv *env, jclass type, jlong 
         jlongArray positions = (*env)->NewLongArray(env, length);
         if (!positions)
             return NULL;
-        if (length)
+        jbooleanArray highlighted = (*env)->NewBooleanArray(env, length);
+        if (!highlighted)
+            return NULL;
+        if (length) {
             (*env)->SetLongArrayRegion(env, positions, 0, length, ordinals);
+            (*env)->SetBooleanArrayRegion(env, highlighted, 0, length, callsigns);
+        }
         jboolean decoding = channel.state == MORSEDEC_STATE_DECODING ||
                             channel.state == MORSEDEC_STATE_LOCKED_DECODING;
         jobject value = (*env)->NewObject(env, channel_class, constructor, (jlong)channel.id,
                                          channel.frequency, channel.snr, channel.wpm,
-                                         (jint)decoding, message, positions);
+                                         (jint)decoding, message, positions, highlighted);
         (*env)->DeleteLocalRef(env, message);
         (*env)->DeleteLocalRef(env, positions);
+        (*env)->DeleteLocalRef(env, highlighted);
         if (!value)
             return NULL;
         (*env)->SetObjectArrayElement(env, result, (jsize)i, value);
