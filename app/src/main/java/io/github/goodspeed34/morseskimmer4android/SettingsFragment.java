@@ -94,7 +94,8 @@ public final class SettingsFragment extends PreferenceFragment {
         screen.addPreference(orientation);
 
         screen.addPreference(link(R.string.about, () -> page(R.string.about)
-                .setMessage(getString(R.string.about_details, BuildConfig.VERSION_NAME)).show()));
+                .setMessage(getString(R.string.about_details, BuildConfig.VERSION_NAME,
+                        getString(R.string.copyright_attribution))).show()));
         screen.addPreference(link(R.string.license, () -> page(R.string.license)
                 .setMessage(licenseText()).show()));
         screen.addPreference(link(R.string.source_code, () -> page(R.string.source_code)

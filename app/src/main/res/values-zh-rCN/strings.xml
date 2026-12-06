@@ -15,7 +15,7 @@
     <string name="plot_both">频谱和瀑布图</string>
     <string name="app_settings">应用设置</string>
     <string name="about">关于</string>
-    <string name="about_details">Morse Skimmer 安卓版 %1$s\n\n基于 libmorsedec 的 CW 解码器，仅支持接收。轻触频谱或瀑布图即可选择载波并查看解码文本。</string>
+    <string name="about_details">Morse Skimmer 安卓版 %1$s\n版权所有 %2$s\n\n基于 libmorsedec 的 CW 解码器，仅支持接收。轻触频谱或瀑布图即可选择载波并查看解码文本。</string>
     <string name="license">许可证</string>
     <string name="license_heading">Morse Skimmer 安卓版采用 GPL-3.0-or-later 许可证。源码压缩包包含原生依赖及其许可证声明。\n\n</string>
     <string name="license_unavailable">无法打开许可证文本。</string>
