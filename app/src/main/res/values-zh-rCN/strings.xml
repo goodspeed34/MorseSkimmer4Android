@@ -17,15 +17,11 @@
     <string name="about">关于</string>
     <string name="about_details">Morse Skimmer 安卓版 %1$s\n版权所有 %2$s\n\n基于 libmorsedec 的 CW 解码器，仅支持接收。轻触频谱或瀑布图即可选择载波并查看解码文本。</string>
     <string name="license">许可证</string>
-    <string name="license_heading">Morse Skimmer 安卓版采用 GPL-3.0-or-later 许可证。源码压缩包包含原生依赖及其许可证声明。\n\n</string>
+    <string name="license_heading">Morse Skimmer 安卓版采用 GPL-3.0-or-later 许可证。GitHub 仓库包含原生依赖及其许可证声明。\n\n</string>
     <string name="license_unavailable">无法打开许可证文本。</string>
     <string name="source_code">源代码</string>
     <string name="website">网站</string>
-    <string name="website_unavailable">没有可用的浏览器来打开网站。</string>
-    <string name="source_details">将此版本的源代码和构建说明保存为 ZIP 文件。</string>
-    <string name="save_source">保存 ZIP</string>
-    <string name="source_saved">源码压缩包已保存。</string>
-    <string name="source_save_failed">无法保存源码压缩包。</string>
+    <string name="browser_unavailable">没有可用的浏览器来打开此链接。</string>
     <string name="close">关闭</string>
     <string name="back">返回</string>
     <string name="ready">就绪</string>

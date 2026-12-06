@@ -9,8 +9,6 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.preference.ListPreference;
 import android.preference.Preference;
 import android.preference.PreferenceFragment;
@@ -23,8 +21,8 @@ import java.nio.charset.StandardCharsets;
 
 @SuppressWarnings("deprecation")
 public final class SettingsFragment extends PreferenceFragment {
-    private static final int SAVE_SOURCE_REQUEST = 1;
-    private static final String SOURCE_ARCHIVE = "MorseSkimmer4Android-source.zip";
+    private static final Uri SOURCE_CODE =
+            Uri.parse("https://github.com/goodspeed34/MorseSkimmer4Android");
     private static final Uri WEBSITE = Uri.parse("https://morse.rad1o.cn");
     private static final String DISPLAY_KEY = "plot_display";
     private static final String ORIENTATION_KEY = "screen_orientation";
@@ -99,11 +97,8 @@ public final class SettingsFragment extends PreferenceFragment {
                         getString(R.string.copyright_attribution))).show()));
         screen.addPreference(link(R.string.license, () -> page(R.string.license)
                 .setMessage(licenseText()).show()));
-        screen.addPreference(link(R.string.source_code, () -> page(R.string.source_code)
-                .setMessage(R.string.source_details)
-                .setPositiveButton(R.string.save_source, (dialog, ignored) -> chooseDestination())
-                .show()));
-        screen.addPreference(link(R.string.website, this::openWebsite));
+        screen.addPreference(link(R.string.source_code, () -> openLink(SOURCE_CODE)));
+        screen.addPreference(link(R.string.website, () -> openLink(WEBSITE)));
     }
 
     private MainActivity requireSettingsActivity() {
@@ -140,56 +135,12 @@ public final class SettingsFragment extends PreferenceFragment {
         }
     }
 
-    private void chooseDestination() {
-        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("application/zip")
-                .putExtra(Intent.EXTRA_TITLE, SOURCE_ARCHIVE);
+    private void openLink(Uri uri) {
         try {
-            startActivityForResult(intent, SAVE_SOURCE_REQUEST);
-        } catch (ActivityNotFoundException error) {
-            Toast.makeText(getActivity(), R.string.source_save_failed, Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private void openWebsite() {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, WEBSITE)
+            startActivity(new Intent(Intent.ACTION_VIEW, uri)
                     .addCategory(Intent.CATEGORY_BROWSABLE));
         } catch (ActivityNotFoundException error) {
-            Toast.makeText(getActivity(), R.string.website_unavailable, Toast.LENGTH_LONG).show();
+            Toast.makeText(getActivity(), R.string.browser_unavailable, Toast.LENGTH_LONG).show();
         }
-    }
-
-    @Override
-    public void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == SAVE_SOURCE_REQUEST && result == Activity.RESULT_OK
-                && data != null && data.getData() != null) {
-            saveSource(getActivity().getApplicationContext(), data.getData());
-        }
-    }
-
-    private static void saveSource(Context context, Uri destination) {
-        new Thread(() -> {
-            int message = R.string.source_save_failed;
-            try (var input = context.getAssets().open(SOURCE_ARCHIVE);
-                 var output = context.getContentResolver().openOutputStream(destination, "w")) {
-                if (output != null) {
-                    byte[] buffer = new byte[16384];
-                    int size;
-                    while ((size = input.read(buffer)) != -1) {
-                        output.write(buffer, 0, size);
-                    }
-                    output.flush();
-                    message = R.string.source_saved;
-                }
-            } catch (IOException | SecurityException error) {
-                message = R.string.source_save_failed;
-            }
-            int result = message;
-            new Handler(Looper.getMainLooper()).post(
-                    () -> Toast.makeText(context, result, Toast.LENGTH_LONG).show());
-        }, "Save CW source").start();
     }
 }

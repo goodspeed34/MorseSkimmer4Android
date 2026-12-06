@@ -18,15 +18,11 @@
     <string name="about_details">Morse Skimmer for Android %1$s\nCopyright %2$s\n\nA receive-only CW decoder powered by libmorsedec. Tap the spectrum or waterfall to select a carrier and read its decoded text.</string>
     <string name="copyright_attribution" translatable="false">© 2026 Gong BI1XJT &lt;BI1XJT@rad1o.cn&gt;</string>
     <string name="license">License</string>
-    <string name="license_heading">Morse Skimmer for Android is licensed under GPL-3.0-or-later. The source archive includes the native dependencies and their license notices.\n\n</string>
+    <string name="license_heading">Morse Skimmer for Android is licensed under GPL-3.0-or-later. The GitHub repository includes the native dependencies and their license notices.\n\n</string>
     <string name="license_unavailable">Could not open the license text.</string>
     <string name="source_code">Source Code</string>
     <string name="website">Website</string>
-    <string name="website_unavailable">No browser is available to open the website.</string>
-    <string name="source_details">Save the source code and build instructions for this version as a ZIP file.</string>
-    <string name="save_source">Save ZIP</string>
-    <string name="source_saved">Source ZIP saved.</string>
-    <string name="source_save_failed">Could not save the source ZIP.</string>
+    <string name="browser_unavailable">No browser is available to open this link.</string>
     <string name="close">Close</string>
     <string name="back">Back</string>
     <string name="ready">Ready</string>

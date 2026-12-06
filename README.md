@@ -19,8 +19,8 @@ choose **Portrait** or **Follow device** to change that. Capture stops when the
 app leaves the foreground. Audio and decoded text are processed on the device.
 
 In **Settings**, use **Signal display** to choose **Spectrum**, **Waterfall**,
-or **Spectrum & Waterfall**. Settings also shows the app version, the full
-license text, and a ZIP of the source code and build instructions.
+or **Spectrum & Waterfall**. Settings also shows the app version and the full
+license text. **Source Code** opens the [GitHub repository](https://github.com/goodspeed34/MorseSkimmer4Android).
 
 ## Build
 

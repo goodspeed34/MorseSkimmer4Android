@@ -2,22 +2,9 @@ plugins {
     id 'com.android.application' version '8.13.2'
 }
 
-def sourceArchive = tasks.register('archiveAppSource', Zip) {
-    archiveFileName = 'MorseSkimmer4Android-source.zip'
-    destinationDirectory = layout.buildDirectory.dir('sourceArchive')
-    preserveFileTimestamps = false
-    reproducibleFileOrder = true
-    from(rootProject.layout.projectDirectory) {
-        include 'app/build.gradle', 'app/src/**', 'gradle/**', 'third_party/**', 'docs/**',
-                'gradle.properties', 'settings.gradle', 'gradlew', 'gradlew.bat',
-                'README.md', 'COPYING', 'AGENTS.md', '.gitignore'
-    }
-}
-
 def projectInfoDir = layout.buildDirectory.dir('generated/projectInfoAssets')
 def projectInfoAssets = tasks.register('prepareProjectInfoAssets', Sync) {
     from(rootProject.file('COPYING'))
-    from(sourceArchive.flatMap { it.archiveFile })
     into(projectInfoDir)
 }
 
