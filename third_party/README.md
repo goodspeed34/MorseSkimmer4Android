@@ -11,6 +11,6 @@
 
 ## Transcript font
 
-The app bundles the unmodified Liberation Mono Regular 2.1.5 font under the
-SIL Open Font License 1.1. The [font license and copyright notices](../app/src/main/assets/liberation-font-license.txt)
-are included in the APK. [Liberation Fonts 2.1.5](https://github.com/liberationfonts/liberation-fonts/tree/2.1.5)
+The app bundles JetBrains Mono NL Regular 2.304 under the SIL Open Font License
+1.1. This edition has no ligatures. The [font license and copyright notice](../app/src/main/assets/jetbrains-mono-license.txt)
+are included in the APK. [JetBrains Mono 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304)
