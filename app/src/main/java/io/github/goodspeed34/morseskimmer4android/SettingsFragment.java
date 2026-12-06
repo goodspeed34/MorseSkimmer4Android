@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 public final class SettingsFragment extends PreferenceFragment {
     private static final int SAVE_SOURCE_REQUEST = 1;
     private static final String SOURCE_ARCHIVE = "MorseSkimmer4Android-source.zip";
+    private static final Uri WEBSITE = Uri.parse("https://morse.rad1o.cn");
     private static final String DISPLAY_KEY = "plot_display";
     private static final String ORIENTATION_KEY = "screen_orientation";
     private static final String LANDSCAPE = "landscape";
@@ -102,6 +103,7 @@ public final class SettingsFragment extends PreferenceFragment {
                 .setMessage(R.string.source_details)
                 .setPositiveButton(R.string.save_source, (dialog, ignored) -> chooseDestination())
                 .show()));
+        screen.addPreference(link(R.string.website, this::openWebsite));
     }
 
     private MainActivity requireSettingsActivity() {
@@ -147,6 +149,15 @@ public final class SettingsFragment extends PreferenceFragment {
             startActivityForResult(intent, SAVE_SOURCE_REQUEST);
         } catch (ActivityNotFoundException error) {
             Toast.makeText(getActivity(), R.string.source_save_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void openWebsite() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, WEBSITE)
+                    .addCategory(Intent.CATEGORY_BROWSABLE));
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(getActivity(), R.string.website_unavailable, Toast.LENGTH_LONG).show();
         }
     }
 

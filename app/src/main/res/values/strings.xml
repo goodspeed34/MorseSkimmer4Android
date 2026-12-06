@@ -21,6 +21,8 @@
     <string name="license_heading">Morse Skimmer for Android is licensed under GPL-3.0-or-later. The source archive includes the native dependencies and their license notices.\n\n</string>
     <string name="license_unavailable">Could not open the license text.</string>
     <string name="source_code">Source Code</string>
+    <string name="website">Website</string>
+    <string name="website_unavailable">No browser is available to open the website.</string>
     <string name="source_details">Save the source code and build instructions for this version as a ZIP file.</string>
     <string name="save_source">Save ZIP</string>
     <string name="source_saved">Source ZIP saved.</string>

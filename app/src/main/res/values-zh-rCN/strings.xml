@@ -20,6 +20,8 @@
     <string name="license_heading">Morse Skimmer 安卓版采用 GPL-3.0-or-later 许可证。源码压缩包包含原生依赖及其许可证声明。\n\n</string>
     <string name="license_unavailable">无法打开许可证文本。</string>
     <string name="source_code">源代码</string>
+    <string name="website">网站</string>
+    <string name="website_unavailable">没有可用的浏览器来打开网站。</string>
     <string name="source_details">将此版本的源代码和构建说明保存为 ZIP 文件。</string>
     <string name="save_source">保存 ZIP</string>
     <string name="source_saved">源码压缩包已保存。</string>
