@@ -38,11 +38,11 @@ public final class SettingsFragment extends PreferenceFragment {
 
     static int requestedOrientation(Context context) {
         String value = PreferenceManager.getDefaultSharedPreferences(context)
-                .getString(ORIENTATION_KEY, LANDSCAPE);
+                .getString(ORIENTATION_KEY, FOLLOW_DEVICE);
         return switch (value) {
+            case LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
             case PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
-            case FOLLOW_DEVICE -> ActivityInfo.SCREEN_ORIENTATION_USER;
-            default -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+            default -> ActivityInfo.SCREEN_ORIENTATION_USER;
         };
     }
 
@@ -82,7 +82,7 @@ public final class SettingsFragment extends PreferenceFragment {
         orientation.setEntries(new CharSequence[]{getText(R.string.landscape),
                 getText(R.string.portrait), getText(R.string.follow_device)});
         orientation.setEntryValues(new CharSequence[]{LANDSCAPE, PORTRAIT, FOLLOW_DEVICE});
-        orientation.setDefaultValue(LANDSCAPE);
+        orientation.setDefaultValue(FOLLOW_DEVICE);
         orientation.setSummary("%s");
         orientation.setOnPreferenceChangeListener((preference, value) -> {
             MainActivity host = requireSettingsActivity();

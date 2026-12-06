@@ -14,8 +14,8 @@ tapping the spectrum or waterfall.
    to select and copy it. Tap **Clear** to empty the selected transcript
    while keeping its frequency. Starting a new capture clears the previous session.
 
-The app defaults to landscape on phones. Under **Settings → Screen orientation**,
-choose **Portrait** or **Follow device** to change that. Capture stops when the
+The app follows the device orientation by default. Under **Settings → Screen orientation**,
+choose **Landscape** or **Portrait** to lock it. Capture stops when the
 app leaves the foreground. Audio and decoded text are processed on the device.
 
 In **Settings**, use **Signal display** to choose **Spectrum**, **Waterfall**,
