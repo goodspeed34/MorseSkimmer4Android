@@ -1,0 +1,1 @@
+Decode simultaneous CW signals across the full displayed audio band with Vail 1.0.0.
