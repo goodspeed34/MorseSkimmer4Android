@@ -1,6 +1,6 @@
 # Morse Skimmer for Android
 
-Morse Skimmer for Android is a receive-only CW decoder. It is a sibling of [Morse Skimmer](https://github.com/goodspeed34/morseskimmer) and uses [libmorsedec](https://github.com/goodspeed34/libmorsedec) to discover and track CW carriers and decode Morse code.
+Morse Skimmer for Android is a receive-only CW decoder. It is a sibling of [Morse Skimmer](https://github.com/goodspeed34/morseskimmer) and uses [Vail](https://github.com/TheRealKamisama/vail-decoder) to discover and track CW carriers and decode Morse code.
 
 ## Screen and interaction
 

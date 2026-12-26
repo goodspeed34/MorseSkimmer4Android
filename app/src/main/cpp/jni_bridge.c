@@ -55,7 +55,7 @@ JNIEXPORT jfloatArray JNICALL BRIDGE(takeSpectrum)(JNIEnv *env, jclass type, jlo
 JNIEXPORT jobjectArray JNICALL BRIDGE(channels)(JNIEnv *env, jclass type, jlong handle)
 {
     (void)type;
-    morsedec_decoder_t *decoder = skimmer_decoder(from_handle(handle));
+    const skimmer_channel *channels;
     jclass channel_class = (*env)->FindClass(env, CHANNEL_CLASS);
     if (!channel_class)
         return NULL;
@@ -63,31 +63,28 @@ JNIEXPORT jobjectArray JNICALL BRIDGE(channels)(JNIEnv *env, jclass type, jlong 
                                                "(JFFFZLjava/lang/String;[J[Z)V");
     if (!constructor)
         return NULL;
-    size_t count = md_get_channel_count(decoder);
+    size_t count = skimmer_channels(from_handle(handle), &channels);
     jobjectArray result = (*env)->NewObjectArray(env, (jsize)count, channel_class, NULL);
     if (!result)
         return NULL;
     for (size_t i = 0; i < count; ++i) {
-        struct morsedec_channel channel;
-        const struct morsedec_character *characters;
-        size_t character_count;
-        if (!md_get_channel(decoder, i, &channel) ||
-            !md_get_characters(decoder, channel.id, &characters, &character_count))
+        const skimmer_channel *channel = &channels[i];
+        vail_api *api = channel->decoder;
+        int index = channel->index;
+        int snr, wpm, state;
+        vail_char characters[SKIMMER_TEXT_CAP];
+        vail_place places[SKIMMER_TEXT_CAP];
+        jsize length = vail_channel_chars(api, index, characters, SKIMMER_TEXT_CAP);
+        if (length < 0 || vail_channel_places(api, index, places, SKIMMER_TEXT_CAP) != length ||
+            !vail_channel_stats(api, index, &snr, &wpm, &state))
             return NULL;
-        jchar text[3 * MORSEDEC_MESSAGE_CAPACITY];
-        jlong ordinals[3 * MORSEDEC_MESSAGE_CAPACITY];
-        jboolean callsigns[3 * MORSEDEC_MESSAGE_CAPACITY];
-        jsize length = 0;
-        for (size_t j = 0; j < character_count; ++j) {
-            const struct morsedec_character *character = &characters[j];
-            text[length] = character->character;
-            callsigns[length] = character->word_type == MORSEDEC_WORD_CALLSIGN;
-            ordinals[length++] = (jlong)character->ordinal;
-            for (int space = 0; space < character->word_end; ++space) {
-                text[length] = ' ';
-                callsigns[length] = JNI_FALSE;
-                ordinals[length++] = (jlong)character->ordinal;
-            }
+        jchar text[SKIMMER_TEXT_CAP];
+        jlong ordinals[SKIMMER_TEXT_CAP];
+        jboolean callsigns[SKIMMER_TEXT_CAP];
+        for (jsize j = 0; j < length; ++j) {
+            text[j] = characters[j].ch;
+            callsigns[j] = characters[j].wordType == VAIL_WORD_CALL;
+            ordinals[j] = places[j].frame;
         }
         jstring message = (*env)->NewString(env, text, length);
         if (!message)
@@ -102,10 +99,10 @@ JNIEXPORT jobjectArray JNICALL BRIDGE(channels)(JNIEnv *env, jclass type, jlong 
             (*env)->SetLongArrayRegion(env, positions, 0, length, ordinals);
             (*env)->SetBooleanArrayRegion(env, highlighted, 0, length, callsigns);
         }
-        jboolean decoding = channel.state == MORSEDEC_STATE_DECODING ||
-                            channel.state == MORSEDEC_STATE_LOCKED_DECODING;
-        jobject value = (*env)->NewObject(env, channel_class, constructor, (jlong)channel.id,
-                                         channel.frequency, channel.snr, channel.wpm,
+        jboolean decoding = state == API_STATE_DECODING ||
+                            state == API_STATE_LOCKED_DECODING;
+        jobject value = (*env)->NewObject(env, channel_class, constructor, (jlong)channel->id,
+                                         channel->frequency, (float)snr, (float)wpm,
                                          (jint)decoding, message, positions, highlighted);
         (*env)->DeleteLocalRef(env, message);
         (*env)->DeleteLocalRef(env, positions);
@@ -124,5 +121,6 @@ JNIEXPORT jboolean JNICALL BRIDGE(flush)(JNIEnv *env, jclass type, jlong handle)
 {
     (void)env;
     (void)type;
-    return md_flush(skimmer_decoder(from_handle(handle))) ? JNI_TRUE : JNI_FALSE;
+    skimmer_flush(from_handle(handle));
+    return JNI_TRUE;
 }

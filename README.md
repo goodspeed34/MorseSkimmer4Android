@@ -1,6 +1,7 @@
 # Morse Skimmer for Android
 
-Morse Skimmer for Android is a receive-only CW decoder for radio audio. It tracks
+Morse Skimmer for Android is a receive-only CW decoder for radio audio. It uses
+[Vail](https://github.com/TheRealKamisama/vail-decoder) to track
 multiple carriers at once and lets you switch between their decoded text by
 tapping the spectrum or waterfall.
 
@@ -30,13 +31,22 @@ CMake 3.22.1 through Android Studio's SDK Manager. Open the project in Android
 Studio, or set `ANDROID_HOME` and run:
 
 ```sh
-./gradlew :app:assembleDebug
+./gradlew :app:assembleDebug :app:assembleRelease
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The APK supports Android 8 and later on arm64 and x86-64. The first Gradle build
 may download the pinned Gradle distribution and Android build plugin. The native
 dependencies build from the sources included in this repository.
+
+The release APK is unsigned. To test simultaneous decoding across the displayed
+band at 44.1 and 48 kHz on a development machine, run:
+
+```sh
+cmake -S app/src/main/cpp -B build/native
+cmake --build build/native
+ctest --test-dir build/native --output-on-failure
+```
 
 ## License
 
